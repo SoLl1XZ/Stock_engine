@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Literal
 
@@ -59,7 +60,20 @@ def _parse(row: dict) -> Fact:
     return Fact(start, date.fromisoformat(row["end"]), row["val"], date.fromisoformat(row["filed"]))
 
 
-def extract_facts(companyfacts: dict, item: str) -> list[Fact]:
+PER_SHARE_ITEMS = ("eps_diluted", "dividends_per_share")
+SHARE_COUNT_ITEMS = ("shares_diluted", "shares_outstanding")
+
+
+def _split_adjusted(fact: Fact, item: str, splits: list[tuple[date, float]]) -> Fact:
+    factor = math.prod(ratio for day, ratio in splits if day > fact.filed)
+    if item in PER_SHARE_ITEMS:
+        return replace(fact, val=fact.val / factor)
+    if item in SHARE_COUNT_ITEMS:
+        return replace(fact, val=fact.val * factor)
+    return fact
+
+
+def extract_facts(companyfacts: dict, item: str, splits: list[tuple[date, float]] | None = None) -> list[Fact]:
     concept = CONCEPTS[item]
     taxonomy = companyfacts.get("facts", {}).get(concept.taxonomy, {})
     chosen: dict[tuple[date | None, date], Fact] = {}
@@ -67,6 +81,10 @@ def extract_facts(companyfacts: dict, item: str) -> list[Fact]:
         rows = taxonomy.get(tag, {}).get("units", {}).get(concept.unit, [])
         latest: dict[tuple[date | None, date], Fact] = {}
         for fact in map(_parse, rows):
+            # SEC never restates old filings: a filing made after a split already uses the new share basis, an
+            # earlier one does not. Adjusting by the splits after `filed`, before the dedupe, restates old filings
+            # exactly once and leaves the newest (already restated) filing for a period untouched.
+            fact = _split_adjusted(fact, item, splits or [])
             key = (fact.start, fact.end)
             # Restatements are re-filed, so the newest filing holds the current value.
             if key not in latest or fact.filed > latest[key].filed:
@@ -177,12 +195,14 @@ def _free_cash_flow(operating_cash_flow: float | None, capex: float | None) -> f
     return operating_cash_flow - capex
 
 
-def build_statements(companyfacts: dict, fiscal_year_end: str) -> dict:
+def build_statements(
+    companyfacts: dict, fiscal_year_end: str, splits: list[tuple[date, float]] | None = None
+) -> dict:
     annual: dict[str, dict[date, float]] = {}
     quarterly: dict[str, dict[date, float]] = {}
     instants: dict[str, dict[date, float]] = {}
     for item, concept in CONCEPTS.items():
-        facts = extract_facts(companyfacts, item)
+        facts = extract_facts(companyfacts, item, splits)
         if concept.kind != "instant":
             annual[item] = annual_values(facts)
             # Weighted averages cannot be derived by subtraction, so only directly reported quarters count.

@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from stock_engine import config
-from stock_engine.fetch_prices import BENCHMARKS, FetchFn, load_prices, update_prices, yf_fetch
+from stock_engine.fetch_prices import BENCHMARKS, FetchFn, load_prices, load_splits, splits_for, update_prices, yf_fetch
 from stock_engine.fetch_sec import company_profile, ensure_bulk, read_member
 from stock_engine.metrics.cagr import cagr_table
 from stock_engine.metrics.financials import build_statements
@@ -33,11 +33,12 @@ def build_ticker(
     close: pd.Series | None,
     adj_close: pd.Series | None,
     today: date,
+    splits: list[tuple[date, float]] | None = None,
 ) -> dict:
     profile = company_profile(submissions)
     # Without a fiscal year end the periods cannot be labelled, so the statements are skipped.
     statements = (
-        build_statements(companyfacts, profile["fiscal_year_end"])
+        build_statements(companyfacts, profile["fiscal_year_end"], splits)
         if companyfacts is not None and profile["fiscal_year_end"]
         else None
     )
@@ -98,7 +99,7 @@ def _series(frame: pd.DataFrame, ticker: str) -> pd.Series | None:
 
 
 def _build_records(
-    companies: list[Company], close: pd.DataFrame, adj_close: pd.DataFrame, today: date
+    companies: list[Company], close: pd.DataFrame, adj_close: pd.DataFrame, splits: pd.DataFrame, today: date
 ) -> tuple[list[dict], dict[str, str], dict[str, str]]:
     """Returns (records, build_failed, serialized JSON per ticker)."""
     records: list[dict] = []
@@ -120,6 +121,7 @@ def _build_records(
                     _series(close, company.ticker),
                     _series(adj_close, company.ticker),
                     today,
+                    splits_for(splits, company.ticker),
                 )
                 # Serializing here lets one unserializable value fail only its own ticker.
                 serialized[company.ticker] = _dumps(record)
@@ -172,7 +174,8 @@ def main(
         return 1
 
     close, adj_close = load_prices(config.CACHE_DIR)
-    records, build_failed, serialized = _build_records(companies, close, adj_close, today)
+    splits = load_splits(config.CACHE_DIR)
+    records, build_failed, serialized = _build_records(companies, close, adj_close, splits, today)
     benchmarks = {
         b: chart for b in BENCHMARKS if b in adj_close.columns and (chart := chart_series(adj_close[b], today))
     }

@@ -84,3 +84,60 @@ def test_concepts_cover_all_items():
 )
 def test_fiscal_label(end, fye, annual, expected):
     assert fiscal_label(end, fye, annual) == expected
+
+
+EPS_TAG = "EarningsPerShareDiluted"
+SPLIT_4_1 = [(date(2020, 8, 31), 4.0)]
+
+
+def _eps_facts() -> dict:
+    return companyfacts(
+        {
+            EPS_TAG: [
+                fact("2014-09-28", "2015-09-26", 9.22, "2015-10-28"),
+                fact("2018-09-30", "2019-09-28", 11.89, "2019-10-31"),
+                fact("2018-09-30", "2019-09-28", 2.97, "2021-10-29"),  # restated comparative
+                fact("2020-09-27", "2021-09-25", 5.61, "2021-10-29"),
+            ]
+        },
+        unit="USD/shares",
+    )
+
+
+def test_split_adjusts_old_filings_only():
+    by_end = {f.end: f.val for f in extract_facts(_eps_facts(), "eps_diluted", SPLIT_4_1)}
+    assert by_end[date(2015, 9, 26)] == pytest.approx(2.305)
+    assert by_end[date(2019, 9, 28)] == 2.97  # newest filing is already restated
+    assert by_end[date(2021, 9, 25)] == 5.61
+
+
+def test_split_multiplies_share_counts():
+    data = companyfacts(
+        {
+            "WeightedAverageNumberOfDilutedSharesOutstanding": [
+                fact("2014-09-28", "2015-09-26", 5_793_069_000, "2015-10-28")
+            ]
+        },
+        unit="shares",
+    )
+    (f,) = extract_facts(data, "shares_diluted", SPLIT_4_1)
+    assert f.val == pytest.approx(23_172_276_000)
+
+
+def test_reverse_split():
+    data = companyfacts({EPS_TAG: [fact("2018-01-01", "2018-12-31", 1.0, "2019-01-01")]}, unit="USD/shares")
+    (f,) = extract_facts(data, "eps_diluted", [(date(2020, 1, 1), 0.1)])
+    assert f.val == pytest.approx(10.0)
+
+
+def test_other_items_are_not_split_adjusted():
+    data = companyfacts({PRIMARY_TAG: [fact("2014-09-28", "2015-09-26", 100, "2015-10-28")]})
+    (f,) = extract_facts(data, "revenue", SPLIT_4_1)
+    assert f.val == 100
+
+
+def test_no_splits_unchanged():
+    baseline = extract_facts(_eps_facts(), "eps_diluted")
+    assert extract_facts(_eps_facts(), "eps_diluted", None) == baseline
+    assert extract_facts(_eps_facts(), "eps_diluted", []) == baseline
+    assert baseline[0].val == 9.22

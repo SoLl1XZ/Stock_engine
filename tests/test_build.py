@@ -39,9 +39,9 @@ def make_prices(columns: list[str], bad: tuple[str, ...] = ()) -> pd.DataFrame:
 
 
 def make_fetch(bad: tuple[str, ...] = ()):
-    def fetch(tickers: list[str], start: date | None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    def fetch(tickers: list[str], start: date | None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         frame = make_prices(tickers, bad)
-        return frame, frame.copy()
+        return frame, frame.copy(), pd.DataFrame(0.0, index=frame.index, columns=tickers)
 
     return fetch
 
@@ -90,6 +90,17 @@ def test_build_ticker_normal() -> None:
     assert record["statements"]["ttm"]["revenue"] == 470
     assert record["sector_etf"] == "XLK"
     assert record["updated"] == "2024-11-15"
+
+
+def test_build_ticker_passes_splits() -> None:
+    eps_row = fact("2023-10-01", "2024-09-28", 8.0, "2024-11-01")
+    eps = companyfacts({"EarningsPerShareDiluted": [eps_row]}, unit="USD/shares")
+    facts = {"facts": {"us-gaap": {**FACTS["facts"]["us-gaap"], **eps["facts"]["us-gaap"]}}}
+    prices = make_prices(["ACME"])["ACME"]
+    plain = build_ticker(ACME, facts, SUBMISSIONS, prices, prices, TODAY)
+    split = build_ticker(ACME, facts, SUBMISSIONS, prices, prices, TODAY, splits=[(date(2024, 12, 1), 4.0)])
+    assert plain["statements"]["annual"]["eps_diluted"] == [8.0]
+    assert split["statements"]["annual"]["eps_diluted"] == [2.0]
 
 
 def test_build_ticker_without_facts() -> None:
@@ -187,7 +198,7 @@ def test_invalid_ticker_is_never_written(tmp_dirs: Path) -> None:
 def recording_fetch(requested: list[str], bad: tuple[str, ...] = ()):
     inner = make_fetch(bad)
 
-    def fetch(tickers: list[str], start: date | None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    def fetch(tickers: list[str], start: date | None) -> tuple[pd.DataFrame, ...]:
         requested.extend(tickers)
         return inner(tickers, start)
 

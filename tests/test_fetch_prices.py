@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from stock_engine.fetch_prices import UpdateResult, load_prices, update_prices
+from stock_engine.fetch_prices import UpdateResult, load_prices, load_splits, splits_for, update_prices
 
 
 class FakeFetch:
@@ -18,6 +18,7 @@ class FakeFetch:
         raise_on: set[str] = frozenset(),
         full_days: list[str] | None = None,
         fail_full: bool = False,
+        split_on: dict[str, pd.Timestamp] | None = None,
     ) -> None:
         self.calls: list[tuple[list[str], date | None]] = []
         self.days = pd.to_datetime(list(days))
@@ -26,6 +27,7 @@ class FakeFetch:
         self.raise_on = raise_on
         self.full_days = None if full_days is None else pd.to_datetime(list(full_days))
         self.fail_full = fail_full
+        self.split_on = split_on or {}
 
     def __call__(self, tickers: list[str], start: date | None):
         self.calls.append((list(tickers), start))
@@ -36,7 +38,11 @@ class FakeFetch:
         days = self.full_days if start is None and self.full_days is not None else self.days
         frame = pd.DataFrame(self.value, index=days, columns=tickers)
         frame[[t for t in tickers if t in self.nan_tickers]] = np.nan
-        return frame, frame * 2
+        splits = pd.DataFrame(0.0, index=days, columns=tickers)
+        for ticker, day in self.split_on.items():
+            if ticker in tickers and day in days:
+                splits.loc[day, ticker] = 4.0
+        return frame, frame * 2, splits
 
 
 def write_cache(cache_dir: Path, ticker: str, day: str, value: float) -> None:
@@ -193,3 +199,35 @@ def test_new_tickers_only_with_existing_cache(tmp_path):
     close, _ = load_prices(tmp_path)
     assert close.loc["2026-10-20", "AAA"] == 10.0
     assert "NEW" in close.columns
+
+
+def test_splits_cached_and_loaded(tmp_path):
+    split_day = pd.Timestamp("2026-10-21")
+    fetch = FakeFetch(split_on={"A": split_day})
+
+    update_prices(["A", "B"], tmp_path, fetch)
+
+    frame = load_splits(tmp_path)
+    assert splits_for(frame, "A") == [(split_day.date(), 4.0)]
+    assert splits_for(frame, "B") == []
+    assert splits_for(frame, "MISSING") == []
+
+
+def test_load_splits_missing_file_gives_empty_frame(tmp_path):
+    assert load_splits(tmp_path).empty
+    assert splits_for(load_splits(tmp_path), "A") == []
+
+
+def test_rebased_refetch_replaces_splits_column(tmp_path):
+    cached = pd.DataFrame({"AAA": [10.0, 10.0]}, index=pd.to_datetime(["2026-10-01", "2026-10-20"]))
+    cached.to_parquet(tmp_path / "close.parquet")
+    (cached * 2).to_parquet(tmp_path / "adj_close.parquet")
+    fetch = FakeFetch(
+        value=15.0,
+        full_days=["2026-09-30", "2026-10-20", "2026-10-21"],
+        split_on={"AAA": pd.Timestamp("2026-10-21")},
+    )
+
+    update_prices(["AAA"], tmp_path, fetch)
+
+    assert splits_for(load_splits(tmp_path), "AAA") == [(date(2026, 10, 21), 4.0)]
