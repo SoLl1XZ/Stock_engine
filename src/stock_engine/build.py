@@ -1,6 +1,7 @@
 import argparse
 import json
 import math
+import re
 import sys
 import zipfile
 from datetime import date
@@ -21,6 +22,8 @@ from stock_engine.universe import Company, load_universe, search_index
 MAX_RECORD_BYTES = 80_000
 MAX_FAILURE_RATIO = 0.2
 PROGRESS_EVERY = 500
+# Ticker becomes a file name, so anything outside this set must never reach the filesystem.
+VALID_TICKER = re.compile(r"[A-Z0-9.\-]+")
 
 
 def build_ticker(
@@ -72,10 +75,20 @@ def _dumps(obj) -> str:
     return json.dumps(_clean(obj), separators=(",", ":"), allow_nan=False)
 
 
-def write_site(out_dir: Path, records: list[dict], search: list[dict], benchmarks: dict, meta: dict) -> None:
+def write_site(
+    out_dir: Path,
+    records: list[dict],
+    search: list[dict],
+    benchmarks: dict,
+    meta: dict,
+    serialized: dict[str, str] | None = None,
+) -> None:
+    """`serialized` maps ticker to an already compact JSON string, to avoid serializing a record twice."""
+    serialized = serialized or {}
     (out_dir / "t").mkdir(parents=True, exist_ok=True)
     for record in records:
-        (out_dir / "t" / f"{record['ticker']}.json").write_text(_dumps(record))
+        text = serialized.get(record["ticker"]) or _dumps(record)
+        (out_dir / "t" / f"{record['ticker']}.json").write_text(text)
     for name, content in (("search", search), ("benchmarks", benchmarks), ("meta", meta)):
         (out_dir / f"{name}.json").write_text(_dumps(content))
 
@@ -86,8 +99,10 @@ def _series(frame: pd.DataFrame, ticker: str) -> pd.Series | None:
 
 def _build_records(
     companies: list[Company], close: pd.DataFrame, adj_close: pd.DataFrame, today: date
-) -> tuple[list[dict], dict[str, str]]:
+) -> tuple[list[dict], dict[str, str], dict[str, str]]:
+    """Returns (records, build_failed, serialized JSON per ticker)."""
     records: list[dict] = []
+    serialized: dict[str, str] = {}
     failed: dict[str, str] = {}
     # Each zip is opened once; reopening per ticker would be very slow on 1+ GB archives.
     with (
@@ -96,21 +111,24 @@ def _build_records(
     ):
         for i, company in enumerate(companies, 1):
             try:
-                records.append(
-                    build_ticker(
-                        company,
-                        read_member(facts_zip, company.cik),
-                        read_member(submissions_zip, company.cik),
-                        _series(close, company.ticker),
-                        _series(adj_close, company.ticker),
-                        today,
-                    )
+                if not VALID_TICKER.fullmatch(company.ticker):
+                    raise ValueError("invalid ticker")
+                record = build_ticker(
+                    company,
+                    read_member(facts_zip, company.cik),
+                    read_member(submissions_zip, company.cik),
+                    _series(close, company.ticker),
+                    _series(adj_close, company.ticker),
+                    today,
                 )
+                # Serializing here lets one unserializable value fail only its own ticker.
+                serialized[company.ticker] = _dumps(record)
+                records.append(record)
             except Exception as e:
                 failed[company.ticker] = f"{type(e).__name__}: {e}"
             if i % PROGRESS_EVERY == 0:
                 print(f"built {i}/{len(companies)}", file=sys.stderr)
-    return records, failed
+    return records, failed, serialized
 
 
 def _select(universe: list[Company], tickers_arg: str | None) -> list[Company] | None:
@@ -154,7 +172,7 @@ def main(
         return 1
 
     close, adj_close = load_prices(config.CACHE_DIR)
-    records, build_failed = _build_records(companies, close, adj_close, today)
+    records, build_failed, serialized = _build_records(companies, close, adj_close, today)
     benchmarks = {
         b: chart for b in BENCHMARKS if b in adj_close.columns and (chart := chart_series(adj_close[b], today))
     }
@@ -163,9 +181,9 @@ def main(
         "tickers": len(records),
         "price_failed": result.failed,
         "build_failed": build_failed,
-        "oversize": [r["ticker"] for r in records if len(_dumps(r)) > MAX_RECORD_BYTES],
+        "oversize": [r["ticker"] for r in records if len(serialized[r["ticker"]]) > MAX_RECORD_BYTES],
     }
-    write_site(config.SITE_DATA_DIR, records, search_index(universe), benchmarks, meta)
+    write_site(config.SITE_DATA_DIR, records, search_index(universe), benchmarks, meta, serialized)
     print(f"wrote {len(records)} tickers, {len(build_failed)} build failures", file=sys.stderr)
     return 0
 

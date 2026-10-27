@@ -160,3 +160,52 @@ def test_nan_becomes_null(tmp_dirs: Path) -> None:
     record["price"]["change_pct"] = float("nan")
     build.write_site(tmp_dirs, [record], [], {}, {})
     assert json.loads((tmp_dirs / "t" / "ACME.json").read_text())["price"]["change_pct"] is None
+
+
+def test_unserializable_record_fails_only_its_ticker(tmp_dirs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = build.build_ticker
+
+    def flaky(company, *args, **kwargs):
+        return {"ticker": company.ticker, "bad": {1}} if company.ticker == "BAD" else real(company, *args, **kwargs)
+
+    monkeypatch.setattr(build, "build_ticker", flaky)
+    assert main([], client=FakeClient(["ACME", "BAD"]), fetch=make_fetch(), today=TODAY) == 0
+    assert (tmp_dirs / "t" / "ACME.json").exists()
+    assert not (tmp_dirs / "t" / "BAD.json").exists()
+    meta = json.loads((tmp_dirs / "meta.json").read_text())
+    assert meta["build_failed"]["BAD"].startswith("TypeError")
+
+
+def test_invalid_ticker_is_never_written(tmp_dirs: Path) -> None:
+    assert main([], client=FakeClient(["ACME", "../X"]), fetch=make_fetch(), today=TODAY) == 0
+    meta = json.loads((tmp_dirs / "meta.json").read_text())
+    assert meta["build_failed"] == {"../X": "ValueError: invalid ticker"}
+    assert sorted(p.name for p in tmp_dirs.rglob("*.json")) == ["ACME.json", "benchmarks.json", "meta.json", "search.json"]
+    assert not (tmp_dirs / "X.json").exists()
+
+
+def recording_fetch(requested: list[str], bad: tuple[str, ...] = ()):
+    inner = make_fetch(bad)
+
+    def fetch(tickers: list[str], start: date | None) -> tuple[pd.DataFrame, pd.DataFrame]:
+        requested.extend(tickers)
+        return inner(tickers, start)
+
+    return fetch
+
+
+def test_gate_counts_only_selected_tickers_and_benchmarks(tmp_dirs: Path) -> None:
+    tickers = [f"T{i}" for i in range(10)]
+    requested: list[str] = []
+    # T5 would fail, but it is not selected, so it is neither fetched nor counted.
+    fetch = recording_fetch(requested, bad=("T5",))
+    assert main(["--tickers", "T0,T1"], client=FakeClient(tickers), fetch=fetch, today=TODAY) == 0
+    assert sorted(requested) == sorted(["T0", "T1", *BENCHMARKS])
+
+
+def test_gate_fails_on_selected_tickers_plus_benchmarks(tmp_dirs: Path) -> None:
+    tickers = [f"T{i}" for i in range(10)]
+    # 3 of 14 lookups fail (21 %) even though only 3 of 22 universe+benchmark names would.
+    fetch = recording_fetch([], bad=("T0", "T1", "SPY"))
+    assert main(["--tickers", "T0,T1"], client=FakeClient(tickers), fetch=fetch, today=TODAY) == 1
+    assert not tmp_dirs.exists()

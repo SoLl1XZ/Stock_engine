@@ -29,9 +29,11 @@ class UpdateResult:
 
 
 def yf_fetch(tickers: list[str], start: date | None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if start is None:
+        # period="10y" starts just after today-10y, leaving no price at or before it for the 10-year total return.
+        start = (pd.Timestamp.today() - pd.DateOffset(years=10) - pd.Timedelta(days=10)).date()
     raw = yf.download(
         tickers,
-        period="10y" if start is None else None,
         start=start,
         auto_adjust=False,
         group_by="ticker",
