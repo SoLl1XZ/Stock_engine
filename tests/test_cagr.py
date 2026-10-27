@@ -1,6 +1,7 @@
+import pandas as pd
 import pytest
 
-from stock_engine.metrics.cagr import cagr, cagr_table
+from stock_engine.metrics.cagr import cagr, cagr_table, total_return_cagr
 
 
 def test_cagr_basic():
@@ -33,3 +34,26 @@ def test_book_value_per_share():
     table = cagr_table(annual)
     assert table["book_value_per_share"]["1"] == pytest.approx(0.10)
     assert table["book_value_per_share"]["3"] is None
+
+
+def test_total_return_cagr():
+    adj_close = pd.Series([100.0, 121.0], index=pd.to_datetime(["2022-06-15", "2024-06-15"]))
+    assert total_return_cagr(adj_close, 2) == pytest.approx(0.10)
+    assert total_return_cagr(adj_close, 5) is None
+    assert total_return_cagr(adj_close, 0) is None
+
+
+def test_total_return_cagr_ignores_nan_and_uses_last_price_on_or_before_start():
+    index = pd.to_datetime(["2022-06-10", "2022-06-18", "2024-06-15", "2024-06-17"])
+    adj_close = pd.Series([100.0, float("nan"), 110.0, 121.0], index=index)
+    # Last date 2024-06-17 -> start 2022-06-17 -> the last non-NaN point on or before is 2022-06-10.
+    assert total_return_cagr(adj_close, 2) == pytest.approx((121 / 100) ** 0.5 - 1)
+
+
+def test_cagr_table_total_return_row_only_with_adj_close():
+    adj_close = pd.Series([100.0, 121.0], index=pd.to_datetime(["2022-06-15", "2024-06-15"]))
+    assert "total_return" not in cagr_table({})
+    row = cagr_table({}, adj_close)["total_return"]
+    assert row["1"] == pytest.approx(0.21)
+    assert row["3"] is None
+    assert row["10"] is None
