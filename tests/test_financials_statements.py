@@ -214,3 +214,23 @@ def test_shares_outstanding_uses_cover_page_date_after_period_end():
     s = build_statements(data, FYE)
     assert s["annual"]["shares_outstanding"] == [900]
     assert s["ttm"]["shares_outstanding"] == 900
+
+
+def test_bank_quarterly_revenue_from_net_of_interest_tag():
+    # Banks report annual revenue as Revenues but quarterly revenue only as RevenuesNetOfInterestExpense.
+    quarters = [
+        (("2024-01-01", "2024-03-31"), 90, "2024-05-01"),
+        (("2024-04-01", "2024-06-30"), 100, "2024-08-01"),
+        (("2024-07-01", "2024-09-30"), 100, "2024-11-01"),
+        (("2024-10-01", "2024-12-31"), 110, "2025-02-01"),
+    ]
+    data = companyfacts(
+        {
+            "Revenues": [fact("2024-01-01", "2024-12-31", 400, "2025-02-01")],
+            "RevenuesNetOfInterestExpense": [fact(*span, val, filed) for span, val, filed in quarters],
+        }
+    )
+    s = build_statements(data, "1231")
+    assert s["quarterly"]["revenue"][-4:] == [90, 100, 100, 110]
+    assert s["ttm"]["revenue"] == 400
+    assert s["annual"]["revenue"][-1] == 400

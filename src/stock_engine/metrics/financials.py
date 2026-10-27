@@ -37,6 +37,7 @@ CONCEPTS: dict[str, Concept] = {
         "Revenues",
         "SalesRevenueNet",
         "RevenueFromContractWithCustomerIncludingAssessedTax",
+        "RevenuesNetOfInterestExpense",  # banks report quarterly net revenue under this tag
     ),
     "gross_profit": _flow("GrossProfit"),
     "operating_income": _flow("OperatingIncomeLoss"),
