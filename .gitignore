@@ -6,3 +6,4 @@ site/data/
 spike/out/
 .superpowers/
 *.egg-info/
+.claude/

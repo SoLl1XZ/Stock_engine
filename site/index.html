@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock Engine</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="wordmark" href="#/" aria-label="Stock Engine, home">
+        <svg class="wordmark-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="1" y="1" width="22" height="22" rx="6"/>
+          <polyline points="5,16 9,12 12,14 15,8 19,9"/>
+        </svg>
+        <span class="wordmark-stock">Stock</span><span class="wordmark-engine">Engine</span>
+      </a>
+      <!-- app.js moves this form into the page body on the home and not-found views -->
+      <div id="header-search-slot" class="search-slot">
+        <form class="search" id="search" role="search" autocomplete="off" onsubmit="return false">
+          <label for="q" class="visually-hidden">Search by ticker or company name</label>
+          <input id="q" type="search" placeholder="Search ticker or company  (Ctrl/Cmd+K)"
+                 role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list"
+                 aria-keyshortcuts="Control+K Meta+K" spellcheck="false">
+          <ul id="results" class="search-results" role="listbox" aria-label="Search results" hidden></ul>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main id="view" class="page"></main>
+
+  <footer class="footer">
+    Data: SEC EDGAR, Yahoo Finance (via yfinance). Updated <span id="updated">—</span>. Not investment advice.
+  </footer>
+
+  <!-- Pinned versions with integrity hashes: the browser refuses a file that has been altered. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"
+          integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ"
+          crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"
+          integrity="sha384-cVMg8E3QFwTvGCDuK+ET4PD341jF3W8nO1auiXfuZNQkzbUUiBGLsIQUE+b1mxws"
+          crossorigin="anonymous"></script>
+  <script src="lib.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
