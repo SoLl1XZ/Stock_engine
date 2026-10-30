@@ -216,6 +216,23 @@ def test_shares_outstanding_uses_cover_page_date_after_period_end():
     assert s["ttm"]["shares_outstanding"] == 900
 
 
+def _with_shares_outstanding(end: str):
+    data = _normal_data()
+    data["facts"]["dei"] = {
+        "EntityCommonStockSharesOutstanding": {"units": {"shares": [fact(None, end, 941481, end)]}}
+    }
+    return build_statements(data, FYE)
+
+
+def test_stale_shares_outstanding_is_ignored():
+    # Berkshire's newest cover-page count is from 2011; using it gave a market cap of $516M.
+    assert _with_shares_outstanding("2011-04-29")["ttm"]["shares_outstanding"] is None
+
+
+def test_recent_shares_outstanding_is_used():
+    assert _with_shares_outstanding("2024-10-18")["ttm"]["shares_outstanding"] == 941481
+
+
 def test_bank_quarterly_revenue_from_net_of_interest_tag():
     # Banks report annual revenue as Revenues but quarterly revenue only as RevenuesNetOfInterestExpense.
     quarters = [

@@ -5,6 +5,8 @@ from typing import Literal
 
 QUARTER_DAYS = range(80, 101)
 ANNUAL_DAYS = range(350, 381)
+# A cover-page share count older than about a year is stale; multi-class filers like BRK sometimes stop tagging it.
+SHARES_OUTSTANDING_MAX_AGE_DAYS = 400
 
 
 @dataclass(frozen=True)
@@ -245,7 +247,12 @@ def build_statements(
             elif concept.kind != "instant":
                 result[item] = ttm(quarterly[item], as_of, concept.kind)
             elif item == "shares_outstanding":
-                result[item] = _pick(instants[item], date.min, as_of + timedelta(days=120), latest=True)
+                result[item] = _pick(
+                    instants[item],
+                    as_of - timedelta(days=SHARES_OUTSTANDING_MAX_AGE_DAYS),
+                    as_of + timedelta(days=120),
+                    latest=True,
+                )
             else:
                 result[item] = ttm(instants[item], as_of, "instant")
         result["free_cash_flow"] = _free_cash_flow(result["operating_cash_flow"], result["capex"])
