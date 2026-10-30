@@ -265,3 +265,25 @@ def test_market_cap_none_without_quarters() -> None:
     assert record["statements"]["latest_quarter_end"] is None
     assert record["price"]["market_cap"] is None
 
+
+
+def test_main_aborts_on_systematic_build_failures(tmp_dirs: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    tickers = [f"T{i}" for i in range(60)]
+    # 13 of 60 (22 %) is over the 20 % gate.
+    client = FakeClient(tickers, broken=tuple(tickers[:13]))
+    assert main([], client=client, fetch=make_fetch(), today=TODAY) == 1
+    assert "build" in capsys.readouterr().err
+    assert not tmp_dirs.exists()
+
+
+def test_main_tolerates_build_failures_at_the_limit(tmp_dirs: Path) -> None:
+    tickers = [f"T{i}" for i in range(60)]
+    client = FakeClient(tickers, broken=tuple(tickers[:12]))  # exactly 20 %
+    assert main([], client=client, fetch=make_fetch(), today=TODAY) == 0
+    assert (tmp_dirs / "meta.json").exists()
+
+
+def test_main_aborts_when_every_ticker_fails(tmp_dirs: Path) -> None:
+    client = FakeClient(["A", "B"], broken=("A", "B"))
+    assert main([], client=client, fetch=make_fetch(), today=TODAY) == 1
+    assert not tmp_dirs.exists()

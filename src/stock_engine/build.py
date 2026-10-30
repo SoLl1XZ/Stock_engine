@@ -21,6 +21,8 @@ from stock_engine.universe import Company, load_universe, search_index
 
 MAX_RECORD_BYTES = 80_000
 MAX_FAILURE_RATIO = 0.2
+# A small --tickers dev run must not trip on one bad ticker, but a systematic bug in the full run must block deploy.
+MIN_TICKERS_FOR_FAILURE_GATE = 50
 PROGRESS_EVERY = 500
 # Ticker becomes a file name, so anything outside this set must never reach the filesystem.
 VALID_TICKER = re.compile(r"[A-Z0-9.\-]+")
@@ -194,6 +196,11 @@ def main(
     close, adj_close = load_prices(config.CACHE_DIR)
     splits = load_splits(config.CACHE_DIR)
     records, build_failed, serialized = _build_records(companies, close, adj_close, splits, today)
+    built = len(companies)
+    all_failed = built > 0 and len(build_failed) == built
+    if all_failed or (built >= MIN_TICKERS_FOR_FAILURE_GATE and len(build_failed) > MAX_FAILURE_RATIO * built):
+        print(f"error: {len(build_failed)} of {built} ticker builds failed; nothing written", file=sys.stderr)
+        return 1
     benchmarks = {
         b: chart for b in BENCHMARKS if b in adj_close.columns and (chart := chart_series(adj_close[b], today))
     }
