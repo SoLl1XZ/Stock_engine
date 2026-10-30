@@ -50,11 +50,9 @@ jobs:
       - name: JS tests
         run: node --test tests/js/*.test.js
 
-      # Exits 1 if more than 20 % of the price fetches fail, which stops the workflow before deploy.
+      # Exits 1 if more than 20 % of the price fetches or ticker builds fail, which stops the workflow before deploy.
       - name: Build site
         run: python -m stock_engine.build
-
-      - uses: actions/configure-pages@v5
 
       # The data is never committed; it is published only as this Pages artifact.
       - uses: actions/upload-pages-artifact@v3
