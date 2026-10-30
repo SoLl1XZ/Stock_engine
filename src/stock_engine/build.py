@@ -4,7 +4,7 @@ import math
 import re
 import sys
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -24,6 +24,21 @@ MAX_FAILURE_RATIO = 0.2
 PROGRESS_EVERY = 500
 # Ticker becomes a file name, so anything outside this set must never reach the filesystem.
 VALID_TICKER = re.compile(r"[A-Z0-9.\-]+")
+# A filer whose newest quarter is this far behind the price has stopped filing; its share count is not current.
+MARKET_CAP_MAX_FILING_AGE_DAYS = 200
+
+
+def _market_cap_applies(company: Company, submissions: dict | None, statements: dict | None, price: dict) -> bool:
+    # Preferreds, ETNs and rights share the parent's CIK, so the share count is only theirs for the primary listing,
+    # which SEC lists first.
+    tickers = (submissions or {}).get("tickers") or []
+    if not tickers or tickers[0] != company.ticker:
+        return False
+    latest = statements["latest_quarter_end"] if statements else None
+    if latest is None:
+        return False
+    age = date.fromisoformat(price["date"]) - date.fromisoformat(latest)
+    return age <= timedelta(days=MARKET_CAP_MAX_FILING_AGE_DAYS)
 
 
 def build_ticker(
@@ -43,6 +58,9 @@ def build_ticker(
         else None
     )
     shares = statements["ttm"]["shares_outstanding"] if statements else None
+    price = price_summary(close, shares) if close is not None else None
+    if price and not _market_cap_applies(company, submissions, statements, price):
+        price["market_cap"] = None
     return {
         "ticker": company.ticker,
         "name": company.name,
@@ -53,7 +71,7 @@ def build_ticker(
         "fiscal_year_end": profile["fiscal_year_end"],
         "sector_etf": sector_etf(profile["sic"]),
         "updated": today.isoformat(),
-        "price": price_summary(close, shares) if close is not None else None,
+        "price": price,
         "chart": chart_series(adj_close, today) if adj_close is not None else None,
         "statements": statements,
         "cagr": cagr_table(statements["annual"], adj_close) if statements else None,

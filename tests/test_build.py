@@ -220,3 +220,48 @@ def test_gate_fails_on_selected_tickers_plus_benchmarks(tmp_dirs: Path) -> None:
     fetch = recording_fetch([], bad=("T0", "T1", "SPY"))
     assert main(["--tickers", "T0,T1"], client=FakeClient(tickers), fetch=fetch, today=TODAY) == 1
     assert not tmp_dirs.exists()
+
+
+def _facts_with_shares() -> dict:
+    shares = {"EntityCommonStockSharesOutstanding": {"units": {"shares": [fact(None, "2024-10-20", 1000, "2024-11-01")]}}}
+    return {"facts": {**FACTS["facts"], "dei": shares}}
+
+
+def _market_cap(company: Company, submissions: dict, close: pd.Series | None = None) -> float | None:
+    close = make_prices([company.ticker])[company.ticker] if close is None else close
+    return build_ticker(company, _facts_with_shares(), submissions, close, close, TODAY)["price"]["market_cap"]
+
+
+def test_market_cap_only_for_primary_listing() -> None:
+    # SEC lists the primary listing first; JPM's CIK also covers the ETN AMJB.
+    submissions = {**SUBMISSIONS, "tickers": ["JPM", "AMJB"]}
+    assert _market_cap(Company("JPM", "JPMorgan", 1, "NYSE"), submissions) is not None
+    secondary = build_ticker(
+        Company("AMJB", "JPMorgan", 1, "NYSE"), _facts_with_shares(), submissions,
+        make_prices(["AMJB"])["AMJB"], None, TODAY,
+    )  # fmt: skip
+    assert secondary["price"]["market_cap"] is None
+    assert secondary["price"]["last"] is not None and secondary["price"]["date"] == "2024-11-15"
+
+
+def test_market_cap_needs_submission_tickers() -> None:
+    assert _market_cap(ACME, SUBMISSIONS) is None
+    assert _market_cap(ACME, {**SUBMISSIONS, "tickers": []}) is None
+
+
+def test_market_cap_none_for_stale_filer() -> None:
+    # Latest quarter ends 2024-09-28; a price more than 200 days later must not pair with that share count.
+    submissions = {**SUBMISSIONS, "tickers": ["ACME"]}
+    stale = pd.Series([100.0, 101.0], index=pd.to_datetime(["2025-04-16", "2025-04-17"]))
+    fresh = pd.Series([100.0, 101.0], index=pd.to_datetime(["2025-04-15", "2025-04-16"]))
+    assert _market_cap(ACME, submissions, stale) is None  # 200 days + 1
+    assert _market_cap(ACME, submissions, fresh) == 101_000  # exactly 200 days
+
+
+def test_market_cap_none_without_quarters() -> None:
+    annual_only = companyfacts({"NetIncomeLoss": [fact("2023-10-01", "2024-09-28", 60, "2024-11-01")]})
+    close = make_prices(["ACME"])["ACME"]
+    record = build_ticker(ACME, annual_only, {**SUBMISSIONS, "tickers": ["ACME"]}, close, close, TODAY)
+    assert record["statements"]["latest_quarter_end"] is None
+    assert record["price"]["market_cap"] is None
+

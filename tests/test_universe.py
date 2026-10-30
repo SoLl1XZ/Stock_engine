@@ -36,6 +36,16 @@ def test_drops_non_common_shares() -> None:
     assert tickers_of(raw) == ["OK"]
 
 
+def test_drops_rights_when_issued_and_warrant_series() -> None:
+    raw = raw_of(
+        [1, "Contingent value right", "CELG-RI", "NYSE"],
+        [2, "When issued", "XYZ-WI", "NYSE"],
+        [3, "Warrant series A", "NE-WTA", "NYSE"],
+        [4, "Common", "OK", "NYSE"],
+    )
+    assert tickers_of(raw) == ["OK"]
+
+
 def test_keeps_share_classes() -> None:
     raw = raw_of(
         [1067983, "Berkshire", "BRK-B", "NYSE"],

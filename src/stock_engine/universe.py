@@ -14,6 +14,9 @@ NON_COMMON_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
         r"-W[ST]?$",  # warrants
         r"-UN?$",  # units
         r"-RT?$",  # rights
+        r"-RI$",  # contingent value rights, e.g. CELG-RI
+        r"-WI$",  # when issued
+        r"-WT[A-Z]?$",  # warrant series, e.g. NE-WTA
     )
 )
 # Nasdaq marks 5-letter warrants/units/rights with a W/U/R suffix (LCIDW); NYSE does not.
