@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from stock_engine.metrics.cagr import cagr_table
 from stock_engine.metrics.financials import build_statements, quarterly_values, ttm, extract_facts
 from tests.factories import companyfacts, fact
 
@@ -251,3 +252,47 @@ def test_bank_quarterly_revenue_from_net_of_interest_tag():
     assert s["quarterly"]["revenue"][-4:] == [90, 100, 100, 110]
     assert s["ttm"]["revenue"] == 400
     assert s["annual"]["revenue"][-1] == 400
+
+
+def test_changed_fiscal_year_end_drops_off_cycle_annual_periods():
+    # PBFS moved its fiscal year end from June to December; the June years must not sit next to December ones.
+    data = companyfacts(
+        {
+            REVENUE: [
+                fact("2022-07-01", "2023-06-30", 100, "2023-09-01"),
+                fact("2023-07-01", "2024-06-30", 110, "2024-09-01"),
+                fact("2025-01-01", "2025-12-31", 130, "2026-03-01"),
+            ]
+        }
+    )
+    s = build_statements(data, "1231")
+    assert s["annual"]["end"] == ["2025-12-31"]
+    assert cagr_table(s["annual"])["revenue"]["1"] is None
+
+
+def test_annual_period_within_ten_days_across_year_boundary_is_kept():
+    # A 52/53-week year with a nominal 12-31 end can close on 2 January.
+    data = companyfacts(
+        {
+            REVENUE: [
+                fact("2021-01-03", "2022-01-01", 100, "2022-03-01"),
+                fact("2022-01-02", "2022-12-31", 110, "2023-03-01"),
+            ]
+        }
+    )
+    assert build_statements(data, "1231")["annual"]["label"] == ["FY2021", "FY2022"]
+
+
+def test_duplicate_annual_label_keeps_later_end():
+    data = companyfacts(
+        {
+            REVENUE: [
+                fact("2020-01-01", "2020-12-31", 100, "2021-03-01"),
+                fact("2020-01-04", "2021-01-02", 105, "2021-03-01"),
+            ]
+        }
+    )
+    annual = build_statements(data, "1231")["annual"]
+    assert annual["end"] == ["2021-01-02"]
+    assert annual["label"] == ["FY2020"]
+    assert annual["revenue"] == [105]

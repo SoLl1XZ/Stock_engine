@@ -7,6 +7,9 @@ QUARTER_DAYS = range(80, 101)
 ANNUAL_DAYS = range(350, 381)
 # A cover-page share count older than about a year is stale; multi-class filers like BRK sometimes stop tagging it.
 SHARES_OUTSTANDING_MAX_AGE_DAYS = 400
+# 52/53-week years close up to about a week from the nominal fiscal year end; a filer that changed its year end
+# (PBFS: June -> December) or reports rolling 12-month figures has 12-month periods far off it.
+FISCAL_YEAR_END_TOLERANCE_DAYS = 10
 
 
 @dataclass(frozen=True)
@@ -112,6 +115,22 @@ def fiscal_label(end: date, fiscal_year_end: str, annual: bool) -> str:
         return f"FY{fy_end.year}"
     quarter = 4 - round((fy_end - end).days / 91.3)
     return f"Q{quarter} FY{fy_end.year}"
+
+
+def _near_fiscal_year_end(end: date, fiscal_year_end: str) -> bool:
+    month, day = int(fiscal_year_end[:2]), int(fiscal_year_end[2:])
+    nominal = (date(year, month, day) for year in (end.year - 1, end.year, end.year + 1))
+    return any(abs((end - n).days) <= FISCAL_YEAR_END_TOLERANCE_DAYS for n in nominal)
+
+
+def _fiscal_year_ends(ends: list[date], fiscal_year_end: str) -> list[date]:
+    """Sorted annual ends on the current fiscal calendar, one per label (the later end wins)."""
+    by_label = {
+        fiscal_label(end, fiscal_year_end, True): end
+        for end in sorted(ends)
+        if _near_fiscal_year_end(end, fiscal_year_end)
+    }
+    return sorted(by_label.values())
 
 
 def annual_values(facts: list[Fact]) -> dict[date, float]:
@@ -258,7 +277,7 @@ def build_statements(
         result["free_cash_flow"] = _free_cash_flow(result["operating_cash_flow"], result["capex"])
         return result
 
-    annual_ends = sorted(set(annual["revenue"]) | set(annual["net_income"]))
+    annual_ends = _fiscal_year_ends(list(set(annual["revenue"]) | set(annual["net_income"])), fiscal_year_end)
     quarter_ends = sorted(set(quarterly["revenue"]) | set(quarterly["net_income"]))
     latest = quarter_ends[-1] if quarter_ends else None
     prior_candidates = [

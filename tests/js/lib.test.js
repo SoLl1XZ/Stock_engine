@@ -1,4 +1,4 @@
-// Tests for site/lib.js. Run with: node --test tests/js/
+// Tests for site/lib.js. Run with: node --test tests/js/*.test.js
 "use strict";
 
 const test = require("node:test");
@@ -129,4 +129,18 @@ test("rebase: first non-null value becomes 100, nulls stay null, empty gives []"
   assert.deepEqual(lib.rebase([null, 50, null, 75]), [null, 100, null, 150]);
   assert.deepEqual(lib.rebase([]), []);
   assert.deepEqual(lib.rebase([null, null]), [null, null]);
+});
+
+test("priorLabel: same quarter or fiscal year one year earlier; unknown labels give null", () => {
+  assert.equal(lib.priorLabel("Q2 FY2025"), "Q2 FY2024");
+  assert.equal(lib.priorLabel("FY2025"), "FY2024");
+  assert.equal(lib.priorLabel(""), null);
+  assert.equal(lib.priorLabel("H1 2025"), null);
+});
+
+test("priorLabel lookup: a missing quarter (KR's 16-week Q1) is found by label, not by position", () => {
+  const labels = ["Q2 FY2023", "Q3 FY2023", "Q4 FY2023", "Q2 FY2024", "Q3 FY2024", "Q4 FY2024", "Q2 FY2025"];
+  assert.equal(labels[labels.length - 1 - 4], "Q4 FY2023"); // what the old index arithmetic compared with
+  assert.equal(labels.indexOf(lib.priorLabel("Q2 FY2025")), 3);
+  assert.equal(labels.indexOf(lib.priorLabel("Q2 FY2023")), -1); // no prior period -> YoY shows a dash
 });

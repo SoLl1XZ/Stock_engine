@@ -57,3 +57,15 @@ def test_cagr_table_total_return_row_only_with_adj_close():
     assert row["1"] == pytest.approx(0.21)
     assert row["3"] is None
     assert row["10"] is None
+
+
+def test_cagr_table_gap_year_gives_none():
+    # 2022 is missing, so one position back is two years back.
+    annual = {"end": ["2019-12-31", "2020-12-31", "2021-12-31", "2023-12-31"], "revenue": [100.0, 110.0, 121.0, 146.41]}
+    assert cagr_table(annual)["revenue"]["1"] is None
+    assert cagr_table(annual)["revenue"]["3"] is None
+
+
+def test_cagr_table_accepts_52_53_week_years():
+    annual = {"end": ["2023-09-30", "2024-09-28"], "revenue": [100.0, 110.0]}
+    assert cagr_table(annual)["revenue"]["1"] == pytest.approx(0.10)

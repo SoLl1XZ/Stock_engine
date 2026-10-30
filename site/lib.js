@@ -98,9 +98,16 @@ function rebase(values) {
   return values.map(v => (isNumber(v) && base ? (v / base) * 100 : null));
 }
 
+// "Q2 FY2025" -> "Q2 FY2024", "FY2025" -> "FY2024". Matching by label, not by position, keeps YoY right
+// when a period is missing (KR's 16-week Q1 is never a 3-month fact).
+function priorLabel(label) {
+  const match = /^(Q[1-4] )?FY(\d{4})$/.exec(label);
+  return match ? `${match[1] || ""}FY${Number(match[2]) - 1}` : null;
+}
+
 if (typeof module === "object" && module.exports) {
   module.exports = {
     normalizeQuery, searchTickers, parseRoute, formatMoney, formatPct, margin, yoy,
-    RANGES, sliceRange, rebase,
+    RANGES, sliceRange, rebase, priorLabel,
   };
 }

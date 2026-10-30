@@ -348,15 +348,20 @@ function renderPriceChart(body, d) {
 
 // --- key figures: latest quarter, TTM and latest fiscal year, each next to the year before
 
+// The same period a year before column i, or null; indexOf(null) is -1, which columnAt maps to null.
+function priorColumn(table, i) {
+  return i < 0 ? null : columnAt(table, table.label.indexOf(priorLabel(table.label[i])));
+}
+
 function buildKeyColumns(statements) {
   const q = statements.quarterly;
   const annual = statements.annual;
   const lastQ = q ? q.end.length - 1 : -1;
   const lastFY = annual ? annual.end.length - 1 : -1;
   return [
-    { title: "Latest quarter", sub: lastQ >= 0 ? q.label[lastQ] : "", cur: columnAt(q, lastQ), prev: columnAt(q, lastQ - 4) }, // 4 quarters back = same quarter last year
+    { title: "Latest quarter", sub: lastQ >= 0 ? q.label[lastQ] : "", cur: columnAt(q, lastQ), prev: priorColumn(q, lastQ) },
     { title: "TTM", sub: statements.latest_quarter_end ? `to ${statements.latest_quarter_end}` : "", cur: statements.ttm, prev: statements.ttm_prior },
-    { title: "Latest fiscal year", sub: lastFY >= 0 ? annual.label[lastFY] : "", cur: columnAt(annual, lastFY), prev: columnAt(annual, lastFY - 1) },
+    { title: "Latest fiscal year", sub: lastFY >= 0 ? annual.label[lastFY] : "", cur: columnAt(annual, lastFY), prev: priorColumn(annual, lastFY) },
   ];
 }
 
