@@ -10,7 +10,7 @@ Målt lokalt (Eriks Mac) den 26. oktober 2026. Koden i `spike/` er engangskode. 
 
 ## SEC: 403 (vigtigt fund for Task 3-5) (se 27/10: løst)
 
-- Forespørgslen sender `User-Agent: Stock Engine 222303744+SoLl1XZ@users.noreply.github.com` (= `stock_engine.config.SEC_USER_AGENT`) og `Accept-Encoding: gzip, deflate`. Verificeret på `r.request.headers`.
+- Forespørgslen sender `User-Agent: Stock Engine 222303744+SoLl1XZ@users.noreply.github.com` (= `stock_engine.config.SEC_USER_AGENT`, siden erstattet af `config.sec_user_agent()` / SEC_CONTACT_EMAIL) og `Accept-Encoding: gzip, deflate`. Verificeret på `r.request.headers`.
 - Svar: `403`, `server: AkamaiGHost`, HTML-side med titlen **"SEC.gov | Request Rate Threshold Exceeded"** ("Automated access ... must comply with ... Fair Access guidelines", Reference ID `0.874bc717...`).
 - **403 fra SEC.** SEC's svarside siger "Request Rate Threshold Exceeded", men årsagen er ikke fastslået på 26/10 (se nedenfor; se 27/10). Lokalt gælder 403 hele SEC: også `data.sec.gov/submissions/CIK0000320193.json`, `.../companyfacts.zip` og `www.sec.gov/robots.txt` svarer 403.
 - Jeg forsøgte efterfølgende med 1 forespørgsel hver 1-2,5 min i ca. 25 min (i alt ~10 enkeltforespørgsler): stadig 403. Ingen omgåelse forsøgt (ingen anden UA, ingen proxy).

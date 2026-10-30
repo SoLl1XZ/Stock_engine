@@ -20,7 +20,7 @@ Udfyld `SEC_CONTACT_EMAIL` i `.env` (SEC kræver en rigtig kontaktadresse); i Gi
 
 ```bash
 .venv/bin/python -m pytest -q
-node --test tests/js/
+node --test tests/js/*.test.js
 ```
 
 Tests må ikke bruge netværk. Hentefunktioner tager en `transport` eller en `fetch`-funktion, som tests erstatter.

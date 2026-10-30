@@ -5,10 +5,9 @@ name: Build and deploy
 on:
   workflow_dispatch:
 
+# Least privilege: only the deploy job may write to Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # One deployment at a time; never cancel one that is mid-publish.
 concurrency:
@@ -47,9 +46,9 @@ jobs:
       - name: Python tests
         run: python -m pytest -q
 
-      # Node 18+ is preinstalled on ubuntu-latest, so no setup-node step.
+      # ubuntu-latest's preinstalled Node has node --test, so no setup-node step.
       - name: JS tests
-        run: node --test tests/js/
+        run: node --test tests/js/*.test.js
 
       # Exits 1 if more than 20 % of the price fetches fail, which stops the workflow before deploy.
       - name: Build site
@@ -66,6 +65,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
