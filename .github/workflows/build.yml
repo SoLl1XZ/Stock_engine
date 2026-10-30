@@ -1,0 +1,74 @@
+name: Build and deploy
+
+# Manual only for now; the daily schedule comes in M8.
+# GitHub's github-pages environment only accepts deployments from the default branch, so run this on main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; never cancel one that is mid-publish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # SEC requires a real contact address in the User-Agent; it lives in a secret, not in the repo.
+    env:
+      SEC_CONTACT_EMAIL: ${{ secrets.SEC_CONTACT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      # Prices are fetched incrementally, so keep the previous run's cache. A fresh key per run
+      # makes the cache save every time; restore-keys picks up the latest one.
+      # data/raw is deliberately not cached: the SEC zips are ~3 GB and download in ~15 s.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            data/cache
+            site/data/t
+          key: prices-${{ github.run_id }}
+          restore-keys: prices-
+
+      - name: Python tests
+        run: python -m pytest -q
+
+      # Node 18+ is preinstalled on ubuntu-latest, so no setup-node step.
+      - name: JS tests
+        run: node --test tests/js/
+
+      # Exits 1 if more than 20 % of the price fetches fail, which stops the workflow before deploy.
+      - name: Build site
+        run: python -m stock_engine.build
+
+      - uses: actions/configure-pages@v5
+
+      # The data is never committed; it is published only as this Pages artifact.
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  # Runs only if the build job succeeded, so a failed build never replaces the live site.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

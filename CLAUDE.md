@@ -30,28 +30,42 @@ Tests må ikke bruge netværk. Hentefunktioner tager en `transport` eller en `fe
 ```
 stock_engine/
   src/stock_engine/
+    config.py, sec_client.py, sectors.py   # indstillinger, SEC-klient, sektorer
     universe.py        # SEC-tickerliste -> univers + search.json
-    fetch_sec.py       # companyfacts.zip, submissions.zip, Form 4
+    fetch_sec.py       # companyfacts.zip, submissions.zip (Form 4: M4+)
     fetch_prices.py    # yfinance i batches, inkrementelt mod parquet-cache
-    fetch_finnhub.py   # kalender + roterende anbefalinger/surprises
+    fetch_finnhub.py   # (M4+) kalender + roterende anbefalinger/surprises
     metrics/
       financials.py    # ensretning af XBRL-poster, Q4 = FY − Q1..Q3, TTM
       cagr.py
-      valuation.py     # multipler, percentil mod egen historik, reverse DCF
-      quality.py       # ROIC, Piotroski F, Altman Z, Beneish M
-      calendar.py      # kommende begivenheder + beregnede frister
-      ownership.py     # insiderhandler, aktieantal, tilbagekøb
-      peers.py         # samme SIC-kode, nærmeste markedsværdi
-      risk.py          # faktorer -> percentiler -> grupper -> 0..100
+      price_history.py
+      valuation.py     # (M4+) multipler, percentil mod egen historik, reverse DCF
+      quality.py       # (M4+) ROIC, Piotroski F, Altman Z, Beneish M
+      calendar.py      # (M4+) kommende begivenheder + beregnede frister
+      ownership.py     # (M4+) insiderhandler, aktieantal, tilbagekøb
+      peers.py         # (M4+) samme SIC-kode, nærmeste markedsværdi
+      risk.py          # (M4+) faktorer -> percentiler -> grupper -> 0..100
     build.py           # skriver site/data/
   site/
-    index.html, app.js, style.css   # Chart.js fra CDN
+    index.html, app.js, lib.js, style.css   # Chart.js fra CDN
     data/                           # genereres, committes aldrig
   tests/               # pytest + node --test
-  .github/workflows/daily.yml
+  .github/workflows/build.yml       # manuel build + deploy (daily.yml kommer i M8)
 ```
 
 `data/`, `site/data/` og `.env` står i `.gitignore` og committes aldrig.
+
+## Udgiv
+
+- Workflow `Build and deploy` (`.github/workflows/build.yml`) startes manuelt (`workflow_dispatch`) og skal køre på `main`, fordi miljøet `github-pages` kun tillader deploy fra standardbranchen.
+- Kræver secret `SEC_CONTACT_EMAIL` og Pages-kilde "GitHub Actions" under Settings → Pages.
+- Data committes aldrig; det udgives kun som Pages-artifact. Deploy sker kun, hvis build-jobbet lykkedes.
+- Lokalt (lille udvalg, uden fuldt univers):
+
+```bash
+.venv/bin/python -m stock_engine.build --tickers AAPL,MSFT
+python3 -m http.server 8125 --directory site     # åbn http://localhost:8125
+```
 
 ## Links
 
