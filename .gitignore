@@ -1,4 +1,7 @@
 .venv/
+# iCloud skips *.nosync folders; .venv is a symlink to .venv.nosync
+.venv
+.venv.nosync/
 __pycache__/
 data/
 site/data/
