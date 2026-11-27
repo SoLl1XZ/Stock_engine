@@ -9,7 +9,7 @@ Siden bygges af en Python-pipeline fra SEC EDGAR, yfinance og Finnhub og hostes 
 ## Kør
 
 ```bash
-python3.11 -m venv .venv
+python3.11 -m venv .venv.nosync && ln -s .venv.nosync .venv   # .nosync: iCloud skal ikke synkronisere venv
 .venv/bin/pip install -r requirements.txt     # pakker + projektet selv (-e .)
 cp .env.example .env                          # FINNHUB_API_KEY bruges først fra M4
 ```
