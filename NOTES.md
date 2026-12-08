@@ -1,18 +1,21 @@
 # NOTES – stock_engine
 
-## Status (2026-11-27)
+## Status (2026-12-08)
 
 **Hvor vi er:**
-- Branch `feat/m0-m3`. Tests: 121 Python + 19 JS bestået (2026-11-27).
-- iCloud havde fjernet 9.931 filer i `.venv` og 163 i `.git` fra disken (Optimize Mac Storage), så pytest hang. Alt er hentet ned igen. `git fsck` er ok.
-- `.venv` er flyttet til `.venv.nosync` med symlinket `.venv` → `.venv.nosync`, så iCloud springer den over. `.gitignore` dækker begge.
+- Python 3.15.2 (numpy 2.5.5, pyarrow 26.0.1). Tests: 121 Python + 19 JS bestået (2026-12-08).
+- `feat/m0-m3` er flettet ind i `main` og pushet.
+- Siden er udgivet: https://soll1xz.github.io/Stock_engine/ (Pages slået til; "Build and deploy" startes manuelt).
+- Stock Engine vises på portfolio-siden med skærmbillede.
 
 **Åbent:**
-- Ikke bevist, at iCloud springer `.venv.nosync` over. Tjek ca. 2026-12-04: `find .venv.nosync -flags +dataless | wc -l` skal give 0.
-- `.git` kan blive fjernet fra disken igen, så længe Optimize Mac Storage er slået til.
-- STATUS siger task 1–8 af 14. Git-loggen har CI/deploy-commits, så flere kan være færdige. Ikke tjekket.
-- Fund fra audit 2026-11-27 (ikke rettet): cachen i `.github/workflows/build.yml:46-49` publicerer gamle `site/data/t`-filer. Yahoo-kurser vises offentligt uden `licens-tjek`. `spike/` + `spike.yml` (219 linjer) kan slettes.
+- Yahoo-kurser vises nu offentligt, og `licens-tjek` er ikke kørt.
+- Audit 2026-11-27: cachen i `.github/workflows/build.yml:46-49` publicerer gamle `site/data/t`-filer. `spike/` + `spike.yml` kan slettes.
+- Kun forsiden og AAPL-siden er set online; søgning og andre tickers er ikke prøvet.
+- STATUS siger task 1–8 af 14; ikke afstemt med koden.
+- `.git` og venv kan blive fjernet fra disken af Optimize Mac Storage. Tjek ca. 2026-12-15: `find .venv.nosync -flags +dataless | wc -l` skal give 0.
+- Den gamle 3.11-venv ligger i `~/.stock_engine-venv-311.bak` og kan slettes.
 
 **Næste skridt:**
+- Kør `licens-tjek` på Yahoo-data.
 - Afstem plan-tasks mod koden, så STATUS passer.
-- Opsætning i `CLAUDE.md`: brug `python3.15 -m venv .venv.nosync && ln -s .venv.nosync .venv`.
