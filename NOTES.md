@@ -15,4 +15,4 @@
 
 **Næste skridt:**
 - Afstem plan-tasks mod koden, så STATUS passer.
-- Opsætning i `CLAUDE.md`: brug `python3.11 -m venv .venv.nosync && ln -s .venv.nosync .venv`.
+- Opsætning i `CLAUDE.md`: brug `python3.15 -m venv .venv.nosync && ln -s .venv.nosync .venv`.
