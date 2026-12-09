@@ -18,6 +18,22 @@ JS-tests med `node --test`.
 **Hvorfor kun M0–M3:** M0's spike afgør, om `yfinance` holder som kursdatakilde. M4–M9 får hver sin plan, når M3 er
 udgivet, så de bygger på de rigtige målinger og den rigtige JSON-struktur.
 
+## Afstemt mod koden (2026-12-09)
+
+Alle 14 tasks er lavet og merget i `main`; hver har mindst én commit (`git log`). Afkrydsningsfelterne nedenfor er ikke
+sat; denne blok er sandheden. Siden er udgivet 8-12.
+
+| Task | Commit(s) | Afvigelse |
+|------|-----------|-----------|
+| 1 Opsætning | `chore: project setup` | Python 3.15 i `.venv.nosync` (ikke 3.11); nyere pandas/numpy/pyarrow |
+| 2 M0-spike | `docs: M0 spike results` m.fl. | Beslutningen 26/10 vejede kun succesrate. `licens-tjek` 2026-12-09: Yahoo forbyder automatisk hentning og offentlig genudgivelse |
+| 3–8 SEC, univers, regnskaber, CAGR | `feat: …` | Ingen |
+| 9–11 Kurser, historik, build-JSON | `feat: incremental price cache` m.fl. | Offentlig kursdata fra Yahoo, se Task 2 |
+| 12–13 `lib.js`, siden | `feat: pure page helpers`, `feat: search and company page` | Browsertjek (Task 13 step 7) ikke dokumenteret |
+| 14 Udgivelse | `ci: build and deploy to GitHub Pages` | Python 3.15; cache på `site/data/t` fjernet 2026-12-09; Task 14 step 4 kun delvist (forside og AAPL) |
+
+Andre afvigelser: `portfolio.json` er ikke længere `hidden` (Stock Engine vises på portfolio siden fra 8-12, ikke først M8).
+
 ## Global Constraints
 
 - Python 3.11+ i `.venv/`. Afhængigheder fastlåses i `requirements.txt` (`httpx` til den version, pip vælger, plus `-e .`).
