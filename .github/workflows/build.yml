@@ -35,11 +35,11 @@ jobs:
       # Prices are fetched incrementally, so keep the previous run's cache. A fresh key per run
       # makes the cache save every time; restore-keys picks up the latest one.
       # data/raw is deliberately not cached: the SEC zips are ~3 GB and download in ~15 s.
+      # site/data/t is not cached either: build.py rewrites it every run, so a restored copy
+      # would only publish stale ticker files.
       - uses: actions/cache@v4
         with:
-          path: |
-            data/cache
-            site/data/t
+          path: data/cache
           key: prices-${{ github.run_id }}
           restore-keys: prices-
 
