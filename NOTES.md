@@ -1,25 +1,21 @@
 # NOTES – stock_engine
 
-## Status (2026-12-09)
+## Status (2026-12-11)
 
 **Hvor vi er:**
-- Plan M0–M3: alle 14 tasks lavet og udgivet (afstemt i planens blok "Afstemt mod koden"; ikke i STATUS endnu).
-- `licens-tjek` 2026-12-09: Yahoo-kurser må ikke hentes automatisk og vises offentligt (vilkår §2(d), §2(h)). Erik valgte at lade siden stå; risikoen er hans.
-- Cache-rettelse i `build.yml` (kun `data/cache`) er lavet lokalt, ikke committet eller kørt.
-- Python 3.15.2 (numpy 2.5.5, pyarrow 26.0.1). Tests: 121 Python + 19 JS bestået (2026-12-08).
-- `feat/m0-m3` er flettet ind i `main` og pushet.
-- Siden er udgivet: https://soll1xz.github.io/Stock_engine/ (Pages slået til; "Build and deploy" startes manuelt).
-- Stock Engine vises på portfolio-siden med skærmbillede.
+- Plan M0–M3: alle 14 tasks lavet og udgivet (se planens blok "Afstemt mod koden").
+- Siden er live: https://soll1xz.github.io/Stock_engine/. "Build and deploy" startes manuelt; kørt 9-12 med cache-rettelsen (6384 tickers, 0 build- og kursfejl).
+- Online-test 9-12 (før den kørsel) bestået: AAPL, MSFT, JPM, BRK-B, RIVN, søgning, `#/ZZZZ`, 375 px.
+- Python 3.15.2. Tests: 121 Python + 19 JS (8-12), og grønne i Actions 9-12.
+- `main` er pushet til og med `1dca48d`.
 
 **Åbent:**
-- Yahoo-kurser vises offentligt mod `licens-tjek`s dom (se ovenfor).
-- `spike/` + `spike.yml` kan slettes (audit 2026-11-27; kræver Eriks ok).
-- Online-test 2026-12-09 bestået: AAPL, MSFT, JPM, BRK-B, RIVN, søgning ("brk.b", "apple"), `#/ZZZZ`, ingen vandret scroll ved 375 px. Ikke testet: mørkt tema, tastaturnavigation i søgningen, 320/768/1024 px.
-- `../STATUS.md` siger stadig task 1–8 af 14; skal rettes til 14 af 14 (fil uden for projektet, kræver Eriks ok).
-- `.git` og venv kan blive fjernet fra disken af Optimize Mac Storage. Tjek ca. 2026-12-15: `find .venv.nosync -flags +dataless | wc -l` skal give 0.
-- Den gamle 3.11-venv ligger i `~/.stock_engine-venv-311.bak` og kan slettes.
+- `licens-tjek` 9-12: Yahoo-kurser må ikke hentes automatisk og vises offentligt (vilkår §2(d), §2(h)). Erik lod siden stå; risikoen er hans.
+- Ikke testet online: mørkt tema, tastatur i søgningen, 320/768/1024 px.
+- `spike/` + `spike.yml` kan slettes (audit 27-11; kræver Eriks ok).
+- Den gamle 3.11-venv `~/.stock_engine-venv-311.bak` kan slettes.
+- Tjek ca. 15-12: `find .venv.nosync -flags +dataless | wc -l` skal give 0.
 
 **Næste skridt:**
-- Test søgning og 3 andre tickers på den udgivne side.
-- Commit og push cache-rettelsen, kør "Build and deploy".
-- Beslut, hvad der skal ske med Yahoo-kurserne.
+- Beslut, hvad der skal ske med Yahoo-kurserne (fjern, link, widget eller lad stå).
+- Derefter ny plan for M4–M5 (kalender, værdiansættelse, kvalitet); værdiansættelsen afhænger af kursvalget.
